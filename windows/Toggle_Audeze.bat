@@ -1,0 +1,2 @@
+@echo off
+powershell -windowstyle hidden -command "$txt = (Get-Content $env:TEMP\audeze_hwnd.txt).Trim(); if ($txt) { $hwnd = [IntPtr][int64]$txt; $code = '[DllImport(\"user32.dll\")] public static extern bool IsWindowVisible(IntPtr hWnd); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);'; $w = Add-Type -MemberDefinition $code -Name 'W' -PassThru; if ($w::IsWindowVisible($hwnd)) { $w::ShowWindow($hwnd, 0) } else { $w::ShowWindow($hwnd, 5) } }"

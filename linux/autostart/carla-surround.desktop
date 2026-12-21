@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Carla 7.1 Surround
+Comment=Starts the Waves NX 7.1 audio routing silently in the background
+Exec=/bin/sh -c "exec \"\\$HOME/start_carla.sh\" --no-gui \"\\$HOME/Carla Patchbay/Maxwell_Mobius_7.1_Setup.carxp\""
+Terminal=false
+StartupNotify=false
+X-KDE-autostart-phase=2
