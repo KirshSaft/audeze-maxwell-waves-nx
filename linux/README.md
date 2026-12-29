@@ -1,4 +1,6 @@
-# Linux Setup – Audeze Maxwell + Waves NX 7.1 (PipeWire + Carla + yabridge)
+# Linux Setup: Audeze Maxwell + Waves NX 7.1
+
+Audio routing uses PipeWire, Carla, and yabridge.
 
 ## Signal Path
 
@@ -10,22 +12,22 @@ Apps (7.1)
   -> Audeze Maxwell Dongle
 ```
 
-## Prerequisites
+## What You Need
 
-- PipeWire + WirePlumber + `pipewire-pulse` + `pipewire-jack`
+- PipeWire, WirePlumber, `pipewire-pulse`, `pipewire-jack`
 - Carla (`2.5.x`), [`yabridge`](https://github.com/robbert-vdh/yabridge) (`5.1.x`), `gcc`, `python3`
-- Wine 9 runner (e.g., `soda-9.0-1` via Bottles) including 32-bit base libraries on 64-bit systems (`glibc.i686`, `freetype.i686`, or an installed `wine`/`steam` package)
-- A legitimately licensed copy of Waves NX (V17.9 recommended; V13 also supported)
+- Wine 9 runner (I used `soda-9.0-1` via Bottles) plus 32-bit base libs on 64-bit systems (`glibc.i686`, `freetype.i686`, or a system `wine`/`steam` package)
+- A licensed copy of Waves NX (V17.9 works best; V13 also works)
 
-## Installing Waves NX on Linux
+## Getting Waves NX into Wine
 
-Because **Waves Central** (Electron + PowerShell) often has compatibility issues under Wine, there are two proven ways to get the plugin files into your Wine prefix (`~/.wine`):
+Waves Central (Electron + PowerShell) is flaky under Wine. Two ways work to get the plugin files into `~/.wine`:
 
-### Method A – Recommended: Copy from Windows (Dual-Boot or Temporary Windows VM)
+### Option A: Copy from Windows (Dual-Boot or Temporary VM)
 
-1. Install Waves NX normally via **Waves Central** on Windows and activate your license.
-   - **License note:** Local Waves licenses are tied to your network adapter's MAC address. On a **dual-boot setup on the same PC**, the copied license works directly. If you copy the files from a **Windows VM or another machine**, activate your license onto a **USB flash drive** in Waves Central instead (officially supported by Waves).
-2. Initialize your Wine prefix with `soda-9.0-1` (`wineboot -u`) and copy the following directories/files from Windows (`$WIN`) into `~/.wine/drive_c/` (tested on a clean Fedora prefix without needing `winetricks`):
+1. Install Waves NX with Waves Central on Windows and activate your license.
+   - Local Waves licenses check your network adapter's MAC address. On dual-boot (same PC), copying the license folder works as-is. If you copy from a VM or another machine, activate the license onto a USB flash drive in Waves Central instead.
+2. Init your Wine prefix with `soda-9.0-1` (`wineboot -u`) and copy these folders from Windows (`$WIN`) into `~/.wine/drive_c/` (this worked on a fresh Fedora prefix without `winetricks`):
    ```bash
    mkdir -p ~/.wine/drive_c/"Program Files (x86)/Waves" \
             ~/.wine/drive_c/"Program Files/Common Files/VST3" \
@@ -41,7 +43,7 @@ Because **Waves Central** (Electron + PowerShell) often has compatibility issues
    cp -a "$WIN/ProgramData/Waves Audio/WavesLocalServer"     ~/.wine/drive_c/"ProgramData/Waves Audio/"
    cp -a "$WIN/ProgramData/Waves Audio/WavesPluginServer"    ~/.wine/drive_c/"ProgramData/Waves Audio/"
    ```
-3. Add the registry path and sync the VST3 directory with `yabridge`:
+3. Add the registry key and sync with `yabridge`:
    ```bash
    export PATH="$HOME/.local/share/bottles/runners/soda-9.0-1/bin:$PATH"
    wine reg add "HKLM\Software\Wow6432Node\Waves" /v "LocationV17" /t REG_SZ /d "C:\Program Files (x86)\Waves\Plug-Ins V17" /f
@@ -49,29 +51,29 @@ Because **Waves Central** (Electron + PowerShell) often has compatibility issues
    yabridgectl sync
    ```
 
-### Method B – Directly on Linux (Without Windows)
+### Option B: Install Waves Central in Wine
 
-If you do not have access to Windows, **Waves Central** can also be installed directly inside Wine. Depending on the Waves Central version, this requires extra Wine setup (such as PowerShell for Wine, `vcrun`/`dxvk`/fonts via `winetricks`, environment variables, and DLL overrides).
+If you do not have Windows around, you can install Waves Central in Wine. That takes extra setup (PowerShell for Wine, `vcrun`/`dxvk`/fonts via `winetricks`, env vars, DLL overrides).
 
-For a full step-by-step guide and helper script covering Waves Central and Wine dependencies, see:
-- **Community guide for Waves on Linux:** [`tillrd/waves-linux`](https://github.com/tillrd/waves-linux)
-- **yabridge documentation & troubleshooting:** [`robbert-vdh/yabridge`](https://github.com/robbert-vdh/yabridge)
+Guides that cover this:
+- [`tillrd/waves-linux`](https://github.com/tillrd/waves-linux)
+- [`robbert-vdh/yabridge`](https://github.com/robbert-vdh/yabridge)
 
-Once `WaveShell1-VST3 17.9_x64.vst3` shows up as `synced` in `yabridgectl status`, continue with the installation steps below.
+Once `yabridgectl status` shows `WaveShell1-VST3 17.9_x64.vst3` as `synced`, move on to the steps below.
 
-## Installation
+## Setup
 
-### 1. Copy PipeWire Configurations
+### 1. PipeWire Configs
 ```bash
 mkdir -p ~/.config/pipewire/pipewire-pulse.conf.d ~/.config/pipewire/pipewire.conf.d
 cp pipewire/pipewire-pulse.conf.d/50-virtual-71.conf ~/.config/pipewire/pipewire-pulse.conf.d/
 cp pipewire/pipewire.conf.d/60-maxwell-bridge.conf ~/.config/pipewire/pipewire.conf.d/60-mobius-eq.conf
 systemctl --user restart pipewire pipewire-pulse wireplumber
 ```
-*(If you are using older Waves V13 without the built-in Mobius profile, use `60-mobius-eq.conf.optional` instead and set `HEADPHONE EQ = OFF` inside Waves NX.)*
+*(On older Waves V13 without the built-in Mobius EQ, use `60-mobius-eq.conf.optional` instead and turn `HEADPHONE EQ` off in Waves NX.)*
 
-### 2. Compile the Carla VST3 Wrapper & Copy `yabridge.toml`
-Carla 2.5.10 always loads only the first sub-plugin from multi-plugin VST3 bundles (`WaveShell1-VST3`). This C wrapper filters the VST3 factory cleanly to expose only `NX 7.1/Stereo`:
+### 2. Build the Carla VST3 Wrapper & Copy `yabridge.toml`
+Carla 2.5.10 loads only the first sub-plugin from multi-plugin VST3 bundles (`WaveShell1-VST3`). This C wrapper filters the factory so Carla sees `NX 7.1/Stereo`:
 ```bash
 mkdir -p ~/.vst3/Waves_NX_71_V17.vst3/Contents/x86_64-linux
 gcc -O2 -Wall -Wextra -shared -fPIC -fvisibility=hidden \
@@ -81,7 +83,7 @@ gcc -O2 -Wall -Wextra -shared -fPIC -fvisibility=hidden \
 cp yabridge/yabridge.toml ~/.vst3/yabridge/yabridge.toml
 ```
 
-### 3. Install Scripts & systemd User Services
+### 3. Scripts & systemd User Services
 ```bash
 mkdir -p ~/.local/bin ~/.config/systemd/user ~/.config/autostart
 cp scripts/start_carla.sh ~/start_carla.sh
@@ -95,11 +97,11 @@ cp autostart/carla-surround.desktop ~/.config/autostart/
 
 systemctl --user daemon-reload
 systemctl --user enable --now maxwell-volume-sync.service
-# Optional – native 3DOF head tracking:
+# Optional: 3DOF head tracking
 systemctl --user enable --now maxwell-headtracker.service
 ```
 
-## 7.1 Channel Mapping for `NX 7.1/Stereo` in Carla
+## 7.1 Channel Mapping in Carla
 
 | PipeWire Port | Carla / Waves NX Input |
 |---|---|
@@ -116,7 +118,7 @@ Output: `NX 7.1.Stereo:output_1/2` -> `Maxwell Output Bridge:playback_FL/FR`.
 
 ## Head Tracking Controls (Optional)
 
-- **Start / stop manually:** `systemctl --user start|stop maxwell-headtracker.service`
-- **Disable autostart:** `systemctl --user disable --now maxwell-headtracker.service`
-- **Recenter ("Sweet Spot") at any time:** `pkill -USR1 -f maxwell-headtracker.py`
-- **Recalibrate gyro bias (keep headset still for ~1.5 s):** `pkill -USR2 -f maxwell-headtracker.py`
+- **Start / stop:** `systemctl --user start|stop maxwell-headtracker.service`
+- **Turn off autostart:** `systemctl --user disable --now maxwell-headtracker.service`
+- **Recenter ("Sweet Spot"):** `pkill -USR1 -f maxwell-headtracker.py`
+- **Recalibrate gyro bias (leave headset still for ~1.5 s):** `pkill -USR2 -f maxwell-headtracker.py`

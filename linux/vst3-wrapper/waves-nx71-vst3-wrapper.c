@@ -1,3 +1,11 @@
+/*
+ * Single-plugin VST3 proxy for Waves NX 7.1/Stereo under Carla 2.5.x + yabridge.
+ *
+ * Carla 2.5.10 loads only the first "Audio Module Class" from multi-plugin VST3
+ * bundles like WaveShell1-VST3. This wrapper dlopens the real yabridge .so,
+ * proxies IPluginFactory/2/3, and filters the class list so Carla sees only
+ * "NX 7.1/Stereo" (plus any non-audio helper classes WaveShell needs).
+ */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <limits.h>
@@ -206,6 +214,7 @@ bool ModuleEntry(void *sharedLibraryHandle) {
         return true;
     }
 
+    /* Allow overriding the WaveShell path via env var; otherwise use default yabridge location */
     char path_buf[PATH_MAX];
     const char *so_path = getenv("WAVES_NX_WAVESHELL_SO");
     if (!so_path || !so_path[0]) {
@@ -284,6 +293,7 @@ void *GetPluginFactory(void) {
         wf->real_f3 = (factory_obj *)iface;
     }
 
+    /* Build an index map containing non-audio helper classes plus TARGET_PLUGIN_NAME */
     int32_t total = (*real_f1)->count_classes(real_f1);
     for (int32_t i = 0; i < total && wf->map_count < MAX_FILTERED_CLASSES; ++i) {
         struct v3_class_info ci;

@@ -1,0 +1,9 @@
+backend = "Windows WASAPI"
+[input]
+device = "CABLE Output (VB-Audio Virtual Cable)"
+wasapiExclusiveMode = false
+wasapiAutoConvert = true
+[output]
+device = "Lautsprecher (Game-Audeze Maxwell)"
+wasapiExclusiveMode = false
+wasapiAutoConvert = true

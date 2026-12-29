@@ -1,12 +1,10 @@
 # Audeze Maxwell + Waves NX 7.1 (Linux & Windows)
 
-Setup, scripts, and configurations for running **Waves NX Virtual Mix Room (7.1 Surround)** with the **Audeze Maxwell** headset on **Linux** and **Windows**.
+My Linux and Windows 11 configs and scripts for running Waves NX Virtual Mix Room (7.1) on an Audeze Maxwell. After my old Audeze Mobius broke, I wanted the 3D audio and head tracking back on the Maxwell.
 
-> **Note:** This repository contains only custom scripts, wrappers, and configuration files. Proprietary software (Waves NX, WaveShell, Audeze HQ, Cantabile) and license files are **not** included and must be properly licensed separately.
+> This repo holds only my scripts, wrappers, and config files. You still need your own copies and licenses for Waves NX, WaveShell, Cantabile, VB-Cable, and FlexASIO.
 
----
-
-## Repository Structure
+## Repo Layout
 
 ```text
 audeze-maxwell-waves-nx/
@@ -30,23 +28,32 @@ audeze-maxwell-waves-nx/
 │   │   └── yabridge.toml
 │   └── README.md
 ├── windows/
-│   ├── Audeze_AutoClicker.pyw
-│   ├── Toggle_Audeze.bat
-│   ├── maxwell_osc.py
-│   ├── maxwell_osc.pyw
+│   ├── cantabile/
+│   │   └── Maxwell_Mobius_7.1_Setup.cantabileSong
+│   ├── config/
+│   │   ├── FlexASIO.toml
+│   │   └── maxwell-fix-config.json
+│   ├── scripts/
+│   │   ├── Start_Headtracker.bat
+│   │   ├── Start_Watchdog_Debug.bat
+│   │   ├── maxwell-cantabile-watchdog.py
+│   │   └── maxwell-headtracker.py
 │   └── README.md
 ├── .gitignore
 └── LICENSE
 ```
 
-## Overview
+## What's in Here
 
-- **`linux/`** – Fully native PipeWire / Carla / yabridge setup for **Waves NX V17.x (VST3)** (with an optional native 10-band PipeWire Mobius EQ for V13):
-  - Virtual 7.1 surround sink without dry bypass and without Discord quantum conflicts (`512/48000`).
-  - Neutral PipeWire output bridge with `node.linger = true` so powering the headset off and back on reconnects automatically.
-  - Automatic ALSA volume sync for the Audeze Maxwell Dongle on login and USB reconnect.
-  - Single-plugin VST3 wrapper for Carla 2.5.x (`Waves_NX_71_V17.vst3`) plus `yabridge.toml` HiDPI deadlock fix (`editor_disable_host_scaling = true`).
-  - Native **3DOF head tracker** (`maxwell-headtracker.py`, 50 Hz directly from `/dev/hidraw*` into Waves NX shared memory, no Audeze HQ required).
-- **`windows/`** – Scripts for the Windows 11 setup using **Audeze HQ** (OSC `/ypr`), **loopMIDI**, and **Cantabile**.
+- **`linux/`**: PipeWire, Carla, and yabridge setup for Waves NX V17.x (VST3), plus an optional 10-band PipeWire Mobius EQ for V13.
+  - PipeWire output bridge with `node.linger = true` so Carla stays linked when you turn the headset off and back on.
+  - Volume sync script for the Maxwell dongle on login and USB reconnect.
+  - Small C wrapper (`Waves_NX_71_V17.vst3`) to expose `NX 7.1/Stereo` in Carla 2.5.x, plus a `yabridge.toml` tweak for HiDPI (`editor_disable_host_scaling = true`).
+  - Optional 3DOF head tracker (`maxwell-headtracker.py`) that reads 50 Hz IMU packets from `/dev/hidraw*` and writes to Waves NX shared memory.
+- **`windows/`**: Windows 11 setup with VB-Audio Virtual Cable, FlexASIO, Cantabile 4 Lite, and Waves NX V17.9 (VST3).
+  - 7.1 audio chain (`CABLE Input` -> `CABLE Output` -> `FlexASIO` -> `Cantabile / Waves NX 7.1` -> `Game-Audeze Maxwell`).
+  - `FlexASIO.toml`, the Cantabile 7.1 song file, and an example `maxwell-fix` config.
+  - Background watchdog (`maxwell-cantabile-watchdog.py`) that starts Cantabile once the headset turns on and restarts it if you power-cycle the headset.
+  - Optional 3DOF head tracker (`maxwell-headtracker.py`) using Win32 HID and Waves NX shared memory.
 
-See `linux/README.md` and `windows/README.md` for full setup instructions.
+Check `linux/README.md` and `windows/README.md` for the setup steps.

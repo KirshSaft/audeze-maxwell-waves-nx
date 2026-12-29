@@ -1,0 +1,469 @@
+{
+	"metronome": 
+	{
+		"timeSignature": "4\/4",
+		"tempo": 120,
+		"masterTransportId": "metronome",
+		"soundsGain": 1,
+		"soundsMeasureBeatBalance": 0,
+		"soundsEnabled": false,
+		"measureSoundsEnabled": true,
+		"stateManager": 
+		{
+			"behaviour": 3,
+			"indexedBehaviour": null,
+			"externalBehaviour": 0,
+			"externalIndexedBehaviour": null,
+			"nonLinkedBehaviour": 0,
+			"nonLinkedIndexedBehaviour": null,
+			"resetBehaviour": 0,
+			"resetIndexedBehaviour": null,
+			"states": {},
+			"resetState": null
+		}
+	},
+	"onscreenKeyboardState": 
+	{
+		"activeOctaveA": 4,
+		"activeOctaveB": 5,
+		"stateManager": 
+		{
+			"behaviour": 3,
+			"indexedBehaviour": null,
+			"externalBehaviour": 0,
+			"externalIndexedBehaviour": null,
+			"nonLinkedBehaviour": 0,
+			"nonLinkedIndexedBehaviour": null,
+			"resetBehaviour": 0,
+			"resetIndexedBehaviour": null,
+			"states": {},
+			"resetState": null
+		}
+	},
+	"showNotes": [],
+	"savedByBuild": 4335,
+	"currentState": null,
+	"bindings4": [],
+	"bindingGroups": 
+	[
+		{
+			"name": "General",
+			"expanded": true,
+			"enabled": true,
+			"slotColor": "Default",
+			"userNotes": null,
+			"stateManager": 
+			{
+				"behaviour": 0,
+				"indexedBehaviour": null,
+				"externalBehaviour": 0,
+				"externalIndexedBehaviour": null,
+				"nonLinkedBehaviour": 0,
+				"nonLinkedIndexedBehaviour": null,
+				"resetBehaviour": 0,
+				"resetIndexedBehaviour": null,
+				"states": {},
+				"resetState": null
+			},
+			"uniqueID": 1
+		}
+	],
+	"viewState": 
+	{
+		"currentTabSet": 
+		{
+			"name": "",
+			"splitMode": "None",
+			"splitPosition": 0,
+			"liveModeSet": false,
+			"panels": 
+			[
+				{
+					"id": "main",
+					"tabs": 
+					[
+						"song.Wiring"
+					],
+					"activeTabId": "#0"
+				}
+			],
+			"activePanel": "main",
+			"pluginEditors": []
+		}
+	},
+	"states": [],
+	"viewAsRoutingDiagram": true,
+	"showPortsInRoutingDiagram": true,
+	"useSharedWiringLayout": false,
+	"comments": null,
+	"autoShowComments": false,
+	"savedByVersion": "4.0.4335",
+	"nextUniqueID": 3,
+	"objects": 
+	[
+		{
+			"kind": "InputPortProvider",
+			"transpose": 0,
+			"inputGain": 1,
+			"stateManager": 
+			{
+				"behaviour": 2,
+				"indexedBehaviour": null,
+				"externalBehaviour": 0,
+				"externalIndexedBehaviour": null,
+				"nonLinkedBehaviour": 0,
+				"nonLinkedIndexedBehaviour": null,
+				"resetBehaviour": 0,
+				"resetIndexedBehaviour": null,
+				"states": {},
+				"resetState": null
+			},
+			"userNotes": null,
+			"portWiringPositions": 
+			{
+				"MIDI.Main Keyboard": 89,
+				"MIDI.Onscreen Keyboard": 140,
+				"Audio.Main Microphone": 115,
+				"Audio.7.1 Surround": 64,
+				"Audio.Main Mircophone": 65
+			},
+			"wiringPositionX": 180,
+			"wiringPositionY": 0,
+			"nextUniqueID": 4,
+			"uniqueId": 1,
+			"routes": 
+			[
+				{
+					"kind": "audioRoute",
+					"gainLevel": 1,
+					"sendBalanceKind": -1,
+					"stateManager": 
+					{
+						"behaviour": 13,
+						"indexedBehaviour": null,
+						"externalBehaviour": 0,
+						"externalIndexedBehaviour": null,
+						"nonLinkedBehaviour": 0,
+						"nonLinkedIndexedBehaviour": null,
+						"resetBehaviour": 0,
+						"resetIndexedBehaviour": null,
+						"states": {},
+						"resetState": null
+					},
+					"wiringStartInset": 10,
+					"wiringEndInset": 10,
+					"enabled": true,
+					"userNotes": null,
+					"uniqueID": 4,
+					"name": null,
+					"sourcePort": "7.1 Surround",
+					"targetKind": "Plugin",
+					"targetName": "NX 7.1\/Stereo 1",
+					"targetPort": "seven dot one In"
+				}
+			],
+			"name": "InputPort",
+			"sendBalance": 0,
+			"displayExpanded": true,
+			"slotColor": "Default"
+		},
+		{
+			"kind": "OutputPortProvider",
+			"outputGain": 1,
+			"stateManager": 
+			{
+				"behaviour": 0,
+				"indexedBehaviour": null,
+				"externalBehaviour": 0,
+				"externalIndexedBehaviour": null,
+				"nonLinkedBehaviour": 0,
+				"nonLinkedIndexedBehaviour": null,
+				"resetBehaviour": 0,
+				"resetIndexedBehaviour": null,
+				"states": {},
+				"resetState": null
+			},
+			"userNotes": null,
+			"portWiringPositions": 
+			{
+				"MIDI.External Synth": 40,
+				"MIDI.Onscreen Keyboard": 65,
+				"Audio.Main Speakers": 90,
+				"Audio.Metronome": 115
+			},
+			"wiringPositionX": 180,
+			"wiringPositionY": 0,
+			"nextUniqueID": 1,
+			"uniqueId": 2,
+			"routes": [],
+			"name": "OutputPort",
+			"sendBalance": 0,
+			"displayExpanded": true,
+			"slotColor": "Default"
+		},
+		{
+			"kind": "Plugin",
+			"pluginPath": "C:\\Program Files\\Common Files\\VST3\\WaveShell1-VST3 17.9_x64.vst3>5653544e-5838-536e-7820-372e312f7374",
+			"pluginId": "5653544e-5838-536e-7820-372e312f7374",
+			"selectedProgram": 0,
+			"autoMapAudioBusses": true,
+			"audioBusConfiguration": 
+			[
+				{
+					"arrangement": "11000111111",
+					"name": "seven dot one In",
+					"input": true,
+					"active": true
+				},
+				{
+					"arrangement": "11",
+					"name": "Stereo Out",
+					"input": false,
+					"active": true
+				}
+			],
+			"pluginData": "7FjLbiNFFM2A2Hg1/EHJAhaR3K5b75IcS3kAE2lmiHAyZIeapJOxcOzIbg+EFT/Akm/hQ/gH/oA951Z1J7aTmQ3DY5Fuu91V99Z93zrtLvdeHH20tbX1Cb7WWW2NqXo26NCz2lU9H5Tsaa8qTerCa2/AtvWk+bb3Pzf3H+N7NFlejqdiNC2vF69ntaCGtvXLH5/9yr8n4Ho1OtZPVhSyPlbH2laVfcoS0/H0d1w+ZH0vT8NoUdW7mPvt9GhRD47mFcb7r5fT709fPD+eV5V4U80X49l0p6u7w45oOMTL8qra6R5Ox/W4nIg82RVfVtNqPj47vrkG8dkxeV7SrnlWlefVnCcwkzxjIcOXp4P+ynCFPFp+tz+7ugZHGLU87dwK26ts4JB8EQujC6Vcy92SEvfuWT1+U42qenk9HH1+fHL07e6gvzqZuJ7PyvMX1XS5X9bV5Wx+M/yiPKvxO+jfoyT+r+HVV9PJzbCeL6tB/3bIfvc3HW8icVDWpUg6d7qNJd08fjCsjbPlHMQaHokcX6iafDObT87BsC2kINFzQivcSWGklELhIsV2x1ohC+LB6mExTYGZFdYyI04SlGTJIqi4egQTJSUl/OVTdmShI2kDigkx2ujJ+ehZuxWxsFoqWKDJ66ACKZ4LHoq9JRNRoaR5WuhCYjUOMuSiJrJKG2GFYpMDabLSSBuCURrOmUIntwjKIME7SIItBWSqoL13uCoHSZIcDHTkWbSXkVTEerRGBPdbpqOUGMUgoyHvlXG4gTu2wKQlmBXIw5rA/sDuJkKwl6AWS+C8KmTiJeuNkRQsSRUEFcphnYePEs0ZAgXt3uqLiw4GmIgTJOI2NvAl5LwRRSWjCtFaGThRYPEOTR8825cTC18IGQzSWefgnpEcPE62LDyT1y+dREknqijyVeXp7Ts/b0tBKSPIBjCIHhxgGeulheA5g6WgS5RTj8Vk2QhbKp1toZoyaooJIaJ1NfAPGRQ9uAQNXLAbBUzSwFiJft8kEKVibs5U0PApOdN6CcmOzS8sLtldZpYrsWCr8hllp6fzbeuIbFhzP+SWeciOli+vTU3ItZ1jYYuQS789XJAambZuo1W1io1OEqgmYTnsENJ7OGq8HJWo7mclqVUPZjQ0xaAakwulN/wBZ9ooON9+3W7l3xGDFNhiU5oxSB8nB+4g/NiMUiDblN2dUmAP4F3FFMnYgAKPktENm0pHIXOkmZ55FRUJCNGizukQDUaatx6jLGGkSAaHnnIyZTylRqHEYqox7E4OO0I06ETugLRDZjNQMkWqkjb9OfU9V8j1HFigLXhRnxuHQr9iT0CpI8wpkGmIJKp2LDvNb1MwWRtXK7nGDuZtDMp2bIu0v5uNQjDYhXk3MZtWKK53Sx3Fuk0qy4eSw1JvXc89utYVK3sGMnT3uZ1v88chRAfBHHzgcugAGG/BbA3wr6uz8cX4DI8eCSL7DxHFcXmZYXJUTRez+cnJ4UFXMDAf1tXVqJ6Pp5frNCw4PNjpyq5gqRk895YXF9U8c2eAFQOmDsvlefVT1bsqf/yhmkx646vloJ8IyZT+ui2rKN8yvRXj994Lxsv/K8T7aDxA7RHkH0E+w+y/D/Lu74C8ewT5/xbkdUZgLS2esn36x4CNKybQj0Z5H62ReKQFcimbWPFXwQYfonTv4SGAncZT+rsxv3lCfsT8fxbzNzC1HQ5Zyr03FJjdu7kuFwvR/N3f6VJX5KmE+hD5fLyoP8AbD353IJvXIH8+zb/7s2l993IkH38BAAD//wMA",
+			"uiSettings": 
+			{
+				"guiEditorDocked": false,
+				"guiEditorPlacement": "1893,522,1",
+				"guiEditorPlacementDetached": false,
+				"GuiEditorOpen": false,
+				"ParameterEditorOpen": false,
+				"parameterEditorPlacement": "1487,497,466,397,False:False,1",
+				"parameterEditorPlacementDetached": false
+			},
+			"blobs": {},
+			"midiPassthrough": false,
+			"trackParameterChanges": false,
+			"shouldFlushTailSounds": false,
+			"runMode": "Running",
+			"midiPorts": 
+			[
+				{
+					"IsInput": true,
+					"midiFilter": 
+					{
+						"items": []
+					},
+					"pluginPortName": "MIDI In",
+					"name": "MIDI In"
+				}
+			],
+			"audioPorts": 
+			[
+				{
+					"kind": "input",
+					"channels": 
+					[
+						{
+							"name": "Left (L)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#0",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Right (R)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#1",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Center (C)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#2",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Subbass (Lfe)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#3",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Left Surround (Ls)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#4",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Right Surround (Rs)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#5",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Side Left (Sl)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#6",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						},
+						{
+							"name": "Side Right (Sr)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "#7",
+									"mixLevel": 1,
+									"panPlacement": "None",
+									"fadePlacement": "None"
+								}
+							]
+						}
+					],
+					"aliases": null,
+					"enabled": true,
+					"default": false,
+					"showInMonitor": true,
+					"includeInMasterIndicator": true,
+					"enableLoopback": false,
+					"name": "seven dot one In"
+				},
+				{
+					"kind": "output",
+					"channels": 
+					[
+						{
+							"name": "Left (L)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "pluginOutput\\#0",
+									"mixLevel": 1,
+									"panPlacement": "LeftBalance",
+									"fadePlacement": "FrontBalance"
+								}
+							]
+						},
+						{
+							"name": "Right (R)",
+							"assignments": 
+							[
+								{
+									"assignedChannel": "pluginOutput\\#1",
+									"mixLevel": 1,
+									"panPlacement": "RightBalance",
+									"fadePlacement": "FrontBalance"
+								}
+							]
+						}
+					],
+					"aliases": null,
+					"enabled": true,
+					"default": false,
+					"showInMonitor": true,
+					"includeInMasterIndicator": true,
+					"enableLoopback": false,
+					"name": "Stereo Out"
+				}
+			],
+			"gain": 1,
+			"audioBypass": false,
+			"wetDryBalance": 1,
+			"panPosition": 0,
+			"fadePosition": 0,
+			"pluginInputChannelCount": 8,
+			"pluginOutputChannelCount": 2,
+			"switchPresetOnProgramChange": false,
+			"userNotes": null,
+			"stateManager": 
+			{
+				"behaviour": 115,
+				"indexedBehaviour": null,
+				"externalBehaviour": 0,
+				"externalIndexedBehaviour": null,
+				"nonLinkedBehaviour": 0,
+				"nonLinkedIndexedBehaviour": null,
+				"resetBehaviour": 0,
+				"resetIndexedBehaviour": null,
+				"states": {},
+				"resetState": null
+			},
+			"solo": false,
+			"soloControl": true,
+			"morphSets": {},
+			"wiringPositionX": 405,
+			"wiringPositionY": 125,
+			"nextUniqueID": 1,
+			"uniqueId": 3,
+			"routes": 
+			[
+				{
+					"kind": "audioRoute",
+					"gainLevel": 1,
+					"sendBalanceKind": -1,
+					"stateManager": 
+					{
+						"behaviour": 13,
+						"indexedBehaviour": null,
+						"externalBehaviour": 0,
+						"externalIndexedBehaviour": null,
+						"nonLinkedBehaviour": 0,
+						"nonLinkedIndexedBehaviour": null,
+						"resetBehaviour": 0,
+						"resetIndexedBehaviour": null,
+						"states": {},
+						"resetState": null
+					},
+					"wiringStartInset": 10,
+					"wiringEndInset": 10,
+					"enabled": true,
+					"userNotes": null,
+					"uniqueID": 1,
+					"name": null,
+					"sourcePort": "Stereo Out",
+					"targetKind": "OutputPortProvider",
+					"targetName": "OutputPort",
+					"targetPort": "Main Speakers"
+				}
+			],
+			"name": "NX 7.1\/Stereo 1",
+			"sendBalance": 0,
+			"displayExpanded": true,
+			"slotColor": "Default"
+		}
+	],
+	"modifiedBehaviour": "SignificantChanges"
+}

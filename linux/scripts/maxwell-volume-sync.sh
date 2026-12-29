@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Workaround for the Maxwell dongle ignoring PipeWire's restored ALSA volume
+# on login or USB reconnect: nudge the sink volume by 1% and restore it so
+# the hardware applies the saved level.
 set -u
 
 SINK="alsa_output.usb-Audeze_LLC_Audeze_Maxwell_Dongle_0000000000000000-01.analog-stereo"

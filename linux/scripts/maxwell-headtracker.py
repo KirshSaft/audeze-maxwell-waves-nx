@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """
-Native Linux 3DOF Head Tracker for Audeze Maxwell -> Waves NX (NxSharedMemoryName_v2).
+3DOF head tracker for Audeze Maxwell -> Waves NX on Linux.
 
-Reads 6-axis IMU packets (HID Report ID 0x03, 50 Hz) directly from the Audeze Maxwell
-USB dongle (/dev/hidraw*), computes orientation via Madgwick AHRS, and writes unit
-quaternions (qw, qx, qy, qz) directly into Waves NX's shared memory file so Waves NX
-recognizes the headset natively as an IMU Head Tracker (Yaw, Pitch, Roll + Sweet Spot).
+Reads 50 Hz IMU packets (HID Report ID 0x03) from /dev/hidraw*, runs a Madgwick
+AHRS filter, and writes quaternions into Waves NX shared memory inside the Wine
+prefix.
 
 Signals:
-  SIGUSR1: Recenter orientation ("Sweet Spot") immediately.
-  SIGUSR2: Trigger fresh gyro bias calibration (~1.5s, keep headset still).
+  SIGUSR1: recenter ("Sweet Spot")
+  SIGUSR2: recalibrate gyro bias (~1.5 s still)
 """
 
 import argparse
@@ -108,8 +107,9 @@ def find_nx_shm_paths() -> list[Path]:
 
 
 def make_imu_cmd(enable: bool, rate_hz: int) -> bytes:
-    """Build the 62-byte Airoha RACE HID report 0x06 to enable/disable the IMU stream."""
+    """Build the 62-byte Airoha RACE HID report 0x06 to toggle the IMU stream."""
     pkt = bytearray(62)
+    # Bit 7 enables streaming; lower bits set the sample rate in Hz (1..60)
     val = (0x80 | max(1, min(60, rate_hz))) if enable else 0x00
     pkt[:12] = bytes([0x06, 0x09, 0x80, 0x05, 0x5A, 0x05, 0x00, 0x00, 0x09, 0x2E, 0x00, val])
     return bytes(pkt)
@@ -161,7 +161,7 @@ class MadgwickAHRS:
         self.initialized = False
 
     def init_from_accel(self, ax: float, ay: float, az: float):
-        """Align initial pitch/roll immediately to measured gravity (zero warm-up drift)."""
+        """Set initial pitch/roll from gravity to skip warm-up drift."""
         norm = math.sqrt(ax * ax + ay * ay + az * az)
         if norm < 1e-6:
             return
@@ -523,6 +523,7 @@ def main():
                 except OSError:
                     break
 
+                # Report 0x03 layout: 6 signed 16-bit ints (gx, gy, gz, ax, ay, az) + 1-byte counter
                 if not pkt or pkt[0] != 0x03 or len(pkt) < 14:
                     continue
 
@@ -579,6 +580,7 @@ def main():
                     q_ref_inv = quat_conj(q_abs)
                     want_recenter = False
 
+                # Rotate current pose relative to the recentered "Sweet Spot" orientation
                 q_rel = quat_norm(quat_mul(q_ref_inv, q_abs))
 
                 # Apply optional per-axis inversion if configured
