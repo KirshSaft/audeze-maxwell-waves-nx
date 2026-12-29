@@ -1,8 +1,8 @@
 # Audeze Maxwell + Waves NX 7.1 (Linux & Windows)
 
-My Linux and Windows 11 configs and scripts for running Waves NX Virtual Mix Room (7.1) on an Audeze Maxwell. After my old Audeze Mobius broke, I wanted the 3D audio and head tracking back on the Maxwell.
+Linux and Windows 11 configs and scripts for running Waves NX Virtual Mix Room (7.1) with 3DOF head tracking on an Audeze Maxwell. This recreates the Audeze Mobius 3D audio and head-tracking setup on the Maxwell.
 
-> This repo holds only my scripts, wrappers, and config files. You still need your own copies and licenses for Waves NX, WaveShell, Cantabile, VB-Cable, and FlexASIO.
+> This repo holds only custom scripts, wrappers, and config files. You still need your own copies and licenses for Waves NX, WaveShell, Cantabile, VB-Cable, and FlexASIO.
 
 ## Repo Layout
 

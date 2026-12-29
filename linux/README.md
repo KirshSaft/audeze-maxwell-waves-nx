@@ -16,8 +16,8 @@ Apps (7.1)
 
 - PipeWire, WirePlumber, `pipewire-pulse`, `pipewire-jack`
 - Carla (`2.5.x`), [`yabridge`](https://github.com/robbert-vdh/yabridge) (`5.1.x`), `gcc`, `python3`
-- Wine 9 runner (I used `soda-9.0-1` via Bottles) plus 32-bit base libs on 64-bit systems (`glibc.i686`, `freetype.i686`, or a system `wine`/`steam` package)
-- A licensed copy of Waves NX (V17.9 works best; V13 also works)
+- Wine 9 runner (tested with `soda-9.0-1` via Bottles) plus 32-bit base libs on 64-bit systems (`glibc.i686`, `freetype.i686`, or a system `wine`/`steam` package)
+- A licensed copy of [Waves Nx Virtual Mix Room](https://www.waves.com/plugins/nx) installed via [Waves Central](https://www.waves.com/downloads/central) (V17.9 works best; V13 also works)
 
 ## Getting Waves NX into Wine
 

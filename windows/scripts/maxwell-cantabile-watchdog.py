@@ -259,7 +259,6 @@ def resolve_song_path(override: str | None) -> Path | None:
     candidates = [
         SCRIPT_DIR / DEFAULT_SONG_NAME,
         SCRIPT_DIR.parent / "cantabile" / DEFAULT_SONG_NAME,
-        Path(r"A:\maxwell_headtracking") / DEFAULT_SONG_NAME,
     ]
     for cand in candidates:
         if cand.exists():
