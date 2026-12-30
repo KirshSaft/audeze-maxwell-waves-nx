@@ -27,11 +27,30 @@ from pathlib import Path
 VENDOR_ID = "00003329"
 PRODUCT_IDS = {"00004B19", "00004B18", "00004B1A", "00004B1E"}
 
-# Audeze HQ exact sensor scaling constants
+# Sensor scaling constants from Audeze HQ
 GYRO_SCALE_RAD = 0.0006108652381980154  # 0.035 deg/s -> rad/s
 ACCEL_SCALE_G = 6.1e-5                  # 0.061 mg/LSB
 DEFAULT_RATE_HZ = 50
 DEFAULT_BETA = 0.033
+
+# Skip accelerometer gravity feedback when linear acceleration pulls |a| away from 1g
+ACCEL_GATE_MIN_G = 0.8
+ACCEL_GATE_MAX_G = 1.2
+
+# Mobius-style yaw auto-centering defaults (active after head stays still)
+DEFAULT_AUTO_CENTER = True
+DEFAULT_AUTO_CENTER_DELAY_S = 1.5
+DEFAULT_AUTO_CENTER_TAU_S = 6.0
+AUTO_CENTER_STILL_RAD_S = 0.12
+AUTO_CENTER_MAX_RATE_RAD_S = math.radians(15.0)
+
+# Calibration and stillness bias tracking (ZUPT) thresholds in raw gyro LSB (1 LSB = 0.035 deg/s)
+CALIB_MAX_SPREAD_LSB = 90
+CALIB_MAX_ABS_MEAN_LSB = 250
+ZUPT_WINDOW_SAMPLES = 25   # ~0.5 s at 50 Hz
+ZUPT_MAX_SPREAD_LSB = 35
+ZUPT_MAX_DEV_LSB = 60
+ZUPT_ALPHA = 0.008
 
 # Waves NX shared memory layouts:
 # 1) NxSharedMemoryName_v2 (size = 0x202C = 8236 bytes): device discovery & status
@@ -72,6 +91,9 @@ DEFAULT_AXIS_MAP = {
     "invert_roll": False,
     "beta": DEFAULT_BETA,
     "rate_hz": DEFAULT_RATE_HZ,
+    "auto_center": DEFAULT_AUTO_CENTER,
+    "auto_center_delay_s": DEFAULT_AUTO_CENTER_DELAY_S,
+    "auto_center_tau_s": DEFAULT_AUTO_CENTER_TAU_S,
 }
 
 
@@ -185,15 +207,19 @@ class MadgwickAHRS:
     def update(self, gx: float, gy: float, gz: float, ax: float, ay: float, az: float, dt: float):
         q0, q1, q2, q3 = self.q
 
-        # Rate of change of quaternion from gyroscope
-        qDot1 = 0.5 * (-q1 * gx - q2 * gy - q3 * gz)
-        qDot2 = 0.5 * (q0 * gx + q2 * gz - q3 * gy)
-        qDot3 = 0.5 * (q0 * gy - q1 * gz + q3 * gx)
-        qDot4 = 0.5 * (q0 * gz + q1 * gy - q2 * gx)
+        # Integrate gyro using an exact axis-angle rotation step so fast turns do not overshoot
+        w_norm = math.sqrt(gx * gx + gy * gy + gz * gz)
+        if w_norm > 1e-9:
+            half = 0.5 * w_norm * dt
+            s = math.sin(half) / w_norm
+            dq = (math.cos(half), gx * s, gy * s, gz * s)
+            nq0, nq1, nq2, nq3 = quat_mul((q0, q1, q2, q3), dq)
+        else:
+            nq0, nq1, nq2, nq3 = q0, q1, q2, q3
 
-        # Compute feedback only if accelerometer measurement valid
+        # Apply gravity correction only when |a| is near 1g so sudden head jolts do not skew orientation
         anorm = math.sqrt(ax * ax + ay * ay + az * az)
-        if anorm > 1e-6:
+        if ACCEL_GATE_MIN_G <= anorm <= ACCEL_GATE_MAX_G:
             ax /= anorm
             ay /= anorm
             az /= anorm
@@ -219,23 +245,15 @@ class MadgwickAHRS:
 
             snorm = math.sqrt(s0 * s0 + s1 * s1 + s2 * s2 + s3 * s3)
             if snorm > 1e-12:
-                s0 /= snorm
-                s1 /= snorm
-                s2 /= snorm
-                s3 /= snorm
-                qDot1 -= self.beta * s0
-                qDot2 -= self.beta * s1
-                qDot3 -= self.beta * s2
-                qDot4 -= self.beta * s3
+                step = self.beta * dt / snorm
+                nq0 -= s0 * step
+                nq1 -= s1 * step
+                nq2 -= s2 * step
+                nq3 -= s3 * step
 
-        q0 += qDot1 * dt
-        q1 += qDot2 * dt
-        q2 += qDot3 * dt
-        q3 += qDot4 * dt
-
-        qnorm = math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
+        qnorm = math.sqrt(nq0 * nq0 + nq1 * nq1 + nq2 * nq2 + nq3 * nq3)
         if qnorm > 1e-12:
-            self.q = [q0 / qnorm, q1 / qnorm, q2 / qnorm, q3 / qnorm]
+            self.q = [nq0 / qnorm, nq1 / qnorm, nq2 / qnorm, nq3 / qnorm]
 
         return tuple(self.q)
 
@@ -378,13 +396,19 @@ def map_vec(raw: tuple[float, float, float], cfg: dict) -> tuple[float, float, f
 def main():
     parser = argparse.ArgumentParser(description="Audeze Maxwell -> Waves NX 3DOF Head Tracker")
     parser.add_argument("--calibrate", action="store_true", help="Force fresh gyro bias calibration (1.5s still)")
+    parser.add_argument("--auto-center", dest="auto_center", action="store_true", default=None, help="Enable slow yaw auto-centering when head is still (default: on)")
+    parser.add_argument("--no-auto-center", dest="auto_center", action="store_false", help="Disable yaw auto-centering (keep room fixed until manual recenter)")
+    parser.add_argument("--auto-center-tau", type=float, default=None, help="Yaw auto-centering time constant in seconds (default: 6.0)")
     parser.add_argument("--debug", action="store_true", help="Print live Yaw/Pitch/Roll angles to stdout")
-    parser.add_argument("--duration", type=float, default=0.0, help="Run for N seconds then exit cleanly (0 = forever)")
+    parser.add_argument("--duration", type=float, default=0.0, help="Run for N seconds then exit (0 = forever)")
     args = parser.parse_args()
 
     cfg = load_config()
     rate_hz = int(cfg.get("rate_hz", DEFAULT_RATE_HZ))
     beta = float(cfg.get("beta", DEFAULT_BETA))
+    auto_center = bool(cfg.get("auto_center", DEFAULT_AUTO_CENTER)) if args.auto_center is None else args.auto_center
+    auto_center_delay_s = max(0.0, float(cfg.get("auto_center_delay_s", DEFAULT_AUTO_CENTER_DELAY_S)))
+    auto_center_tau_s = max(0.5, float(args.auto_center_tau if args.auto_center_tau is not None else cfg.get("auto_center_tau_s", DEFAULT_AUTO_CENTER_TAU_S)))
     bias = None if args.calibrate else load_bias()
     need_initial_calib = bias is None
     if bias is None:
@@ -479,11 +503,13 @@ def main():
             pkt_in_sec = 0
             measured_fps = rate_hz
             prev_sample_t: float | None = None
+            prev_cnt: int | None = None
+            still_time = 0.0
             first_packets = 0
 
-            calib_sum = [0.0, 0.0, 0.0]
-            calib_n = 0
+            calib_samples: list[tuple[int, int, int]] = []
             calib_target = int(rate_hz * 1.5)
+            zupt_buf: list[tuple[int, int, int]] = []
 
             while running:
                 if args.duration > 0 and (time.monotonic() - start_time) >= args.duration:
@@ -503,7 +529,10 @@ def main():
                         shm.disconnect_clean()
                         connected_to_headset = False
                         prev_sample_t = None
+                        prev_cnt = None
+                        still_time = 0.0
                         ahrs.reset()
+                        zupt_buf.clear()
                         want_recenter = True
                     # Periodically re-send enable in case headset just woke up
                     if not connected_to_headset and (now - last_enable_t) >= 2.0:
@@ -523,36 +552,79 @@ def main():
                 except OSError:
                     break
 
-                # Report 0x03 layout: 6 signed 16-bit ints (gx, gy, gz, ax, ay, az) + 1-byte counter
+                # Report 0x03 layout: 6 signed 16-bit ints (gx, gy, gz, ax, ay, az) + 1-byte counter (0..rate_hz-1)
                 if not pkt or pkt[0] != 0x03 or len(pkt) < 14:
                     continue
 
-                gx_r, gy_r, gz_r, ax_r, ay_r, az_r, _cnt = struct.unpack_from("<hhhhhhB", pkt, 1)
+                gx_r, gy_r, gz_r, ax_r, ay_r, az_r, cnt = struct.unpack_from("<hhhhhhB", pkt, 1)
                 last_pkt_t = now
 
-                # Skip the very first startup glitch packet (often contains huge stale gyro value)
+                # Drop the first couple of packets (often contain stale startup spikes)
                 if first_packets < 2:
                     first_packets += 1
                     prev_sample_t = now
+                    prev_cnt = cnt
                     continue
 
                 if want_calibrate:
-                    calib_sum[0] += gx_r
-                    calib_sum[1] += gy_r
-                    calib_sum[2] += gz_r
-                    calib_n += 1
-                    if calib_n >= calib_target:
-                        bias = [c / calib_n for c in calib_sum]
-                        save_bias(bias)
-                        want_calibrate = False
-                        want_recenter = True
-                        calib_sum = [0.0, 0.0, 0.0]
-                        calib_n = 0
-                        print(f"[info] Gyro calibration saved: {[round(b, 3) for b in bias]}", flush=True)
+                    if not calib_samples:
+                        print("[info] Calibrating gyro bias (~1.5 s, keep headset still or place on desk)...", flush=True)
+                    calib_samples.append((gx_r, gy_r, gz_r))
+                    if len(calib_samples) >= calib_target:
+                        spreads = [
+                            max(s[i] for s in calib_samples) - min(s[i] for s in calib_samples)
+                            for i in range(3)
+                        ]
+                        means = [
+                            sum(s[i] for s in calib_samples) / len(calib_samples)
+                            for i in range(3)
+                        ]
+                        calib_samples.clear()
+                        # Reject calibration if the headset moved during the 1.5 s window
+                        if max(spreads) > CALIB_MAX_SPREAD_LSB or max(abs(m) for m in means) > CALIB_MAX_ABS_MEAN_LSB:
+                            print(
+                                f"[warn] Headset moved during calibration (spread={spreads}, mean={[round(m, 1) for m in means]}). "
+                                "Keep still for 1.5 s, retrying...",
+                                flush=True,
+                            )
+                        else:
+                            bias = means
+                            save_bias(bias)
+                            want_calibrate = False
+                            want_recenter = True
+                            zupt_buf.clear()
+                            pkt_in_sec = 0
+                            last_fps_t = now
+                            still_time = 0.0
+                            print(f"[info] Gyro calibration saved: {[round(b, 3) for b in bias]}", flush=True)
                     prev_sample_t = now
+                    prev_cnt = cnt
                     continue
 
-                dt = (now - prev_sample_t) if prev_sample_t is not None else (1.0 / rate_hz)
+                # Slow bias update while still (ZUPT) to keep yaw from drifting
+                zupt_buf.append((gx_r, gy_r, gz_r))
+                if len(zupt_buf) > ZUPT_WINDOW_SAMPLES:
+                    zupt_buf.pop(0)
+                if len(zupt_buf) == ZUPT_WINDOW_SAMPLES:
+                    z_spread = max(
+                        max(s[i] for s in zupt_buf) - min(s[i] for s in zupt_buf)
+                        for i in range(3)
+                    )
+                    if z_spread <= ZUPT_MAX_SPREAD_LSB:
+                        if all(abs((gx_r, gy_r, gz_r)[i] - bias[i]) <= ZUPT_MAX_DEV_LSB for i in range(3)):
+                            for i in range(3):
+                                bias[i] = (1.0 - ZUPT_ALPHA) * bias[i] + ZUPT_ALPHA * (gx_r, gy_r, gz_r)[i]
+
+                # Derive dt from the headset's hardware sample counter (0..rate_hz-1) to avoid USB burst jitter
+                if prev_cnt is not None and 0 <= cnt < rate_hz and 0 <= prev_cnt < rate_hz:
+                    steps = (cnt - prev_cnt) % rate_hz
+                    if 1 <= steps <= max(5, rate_hz // 5):
+                        dt = steps / float(rate_hz)
+                    else:
+                        dt = (now - prev_sample_t) if prev_sample_t is not None else (1.0 / rate_hz)
+                else:
+                    dt = (now - prev_sample_t) if prev_sample_t is not None else (1.0 / rate_hz)
+                prev_cnt = cnt
                 prev_sample_t = now
                 dt = max(0.002, min(0.1, dt))
 
@@ -578,10 +650,30 @@ def main():
 
                 if want_recenter:
                     q_ref_inv = quat_conj(q_abs)
+                    still_time = 0.0
                     want_recenter = False
 
                 # Rotate current pose relative to the recentered "Sweet Spot" orientation
                 q_rel = quat_norm(quat_mul(q_ref_inv, q_abs))
+
+                # Optional Mobius-style yaw auto-centering: once the head stays still past the delay,
+                # rotate the world reference heading around vertical Z so small yaw offsets settle back to 0.
+                if auto_center:
+                    w_norm = math.sqrt(gx * gx + gy * gy + gz * gz)
+                    if w_norm < AUTO_CENTER_STILL_RAD_S:
+                        still_time += dt
+                        if still_time >= auto_center_delay_s:
+                            raw_yaw_deg, _, _ = quat_to_nx_euler_deg(q_rel)
+                            if abs(raw_yaw_deg) > 0.2:
+                                yaw_rad = math.radians(raw_yaw_deg)
+                                step = yaw_rad * (1.0 - math.exp(-dt / auto_center_tau_s))
+                                max_step = AUTO_CENTER_MAX_RATE_RAD_S * dt
+                                step = max(-max_step, min(max_step, step))
+                                half = -0.5 * step
+                                q_ref_inv = quat_norm(quat_mul(q_ref_inv, (math.cos(half), 0.0, 0.0, math.sin(half))))
+                                q_rel = quat_norm(quat_mul(q_ref_inv, q_abs))
+                    else:
+                        still_time = 0.0
 
                 # Apply optional per-axis inversion if configured
                 if cfg.get("invert_roll") or cfg.get("invert_pitch") or cfg.get("invert_yaw"):

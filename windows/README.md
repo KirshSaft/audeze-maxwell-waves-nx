@@ -140,13 +140,15 @@ python windows\scripts\maxwell-headtracker.py
 python windows\scripts\maxwell-headtracker.py --debug
 ```
 
-- **First run:** Leave the headset still on your desk for ~1.5 s. If it moves, calibration retries. The script saves gyro bias to `%USERPROFILE%\.maxwell-headtracker\bias.json` and adjusts it slowly while the headset sits still.
+- **First run:** Leave the headset still on your desk for ~1.5 s. If it moves, calibration retries. The script saves gyro bias to `%USERPROFILE%\.maxwell-headtracker\bias.json` and adjusts it while the headset sits still.
+- **Auto-centering (on by default):** After your head stays still for 1.5 s, yaw eases back toward center (similar to the Mobius 3D Auto mode) so yaw offsets from fast head turns do not stick. Pass `--no-auto-center` (or set `"auto_center": false` in `%USERPROFILE%\.maxwell-headtracker\config.json`) to keep the virtual room fixed.
 - **In Waves NX:** Pick **`Audeze Maxwell`** from the head-tracker dropdown.
 
 ### Controls
 
 - **In the console:**
   - `R`: Recenter ("Sweet Spot")
+  - `A`: Toggle yaw auto-centering on/off
   - `C`: Recalibrate gyro bias (~1.5 s still)
   - `Q` or `Ctrl+C`: Stop and reset Waves NX Slot 1
 - **From another terminal while running:**

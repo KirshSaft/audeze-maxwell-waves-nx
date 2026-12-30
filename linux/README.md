@@ -122,3 +122,4 @@ Output: `NX 7.1.Stereo:output_1/2` -> `Maxwell Output Bridge:playback_FL/FR`.
 - **Turn off autostart:** `systemctl --user disable --now maxwell-headtracker.service`
 - **Recenter ("Sweet Spot"):** `pkill -USR1 -f maxwell-headtracker.py`
 - **Recalibrate gyro bias (leave headset still for ~1.5 s):** `pkill -USR2 -f maxwell-headtracker.py`
+- **Yaw auto-centering (on by default):** After 1.5 s of stillness, yaw eases back toward center (like Mobius 3D Auto). Pass `--no-auto-center` or set `"auto_center": false` in `~/.config/maxwell-headtracker/config.json` to keep the virtual room fixed.
