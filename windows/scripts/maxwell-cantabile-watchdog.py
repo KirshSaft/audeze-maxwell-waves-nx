@@ -2,14 +2,16 @@
 """
 Watchdog for Audeze Maxwell + FlexASIO + Cantabile 4 Lite on Windows 11.
 
-When the headset is off, the USB dongle puts "Game-Audeze Maxwell" into
-DEVICE_STATE_NOTPRESENT (4). FlexASIO fails on boot (Error 13104) or drops its
-WASAPI stream mid-session, and Cantabile Lite does not reconnect on its own.
+When the headset turns off or switches between the wireless dongle and USB-C
+cable, Windows transitions the audio endpoints between DEVICE_STATE_ACTIVE (1)
+and DEVICE_STATE_NOTPRESENT (4). FlexASIO fails on boot (Error 13104) or drops
+its WASAPI stream, and Cantabile Lite does not reconnect on its own.
 
-This script polls Core Audio (IMMDeviceEnumerator) and starts or restarts
-Cantabile minimized when "Game-Audeze Maxwell" becomes ACTIVE (1). If you close
-Cantabile by hand while the headset stays on, it stays closed unless you pass
---keep-alive.
+This script polls Core Audio (IMMDeviceEnumerator) for the active Audeze Maxwell
+Game endpoint (wireless dongle or USB-C), updates [output] device in
+%USERPROFILE%\\FlexASIO.toml when switching modes, and starts or restarts
+Cantabile minimized. If you close Cantabile by hand while the headset stays on,
+it stays closed unless you pass --keep-alive.
 
 Usage:
   pyw maxwell-cantabile-watchdog.py           # background (autostart)
@@ -41,7 +43,12 @@ DEFAULT_CANTABILE_CANDIDATES = [
     Path(r"C:\Program Files\Topten Software\Cantabile 3.0\Cantabile.exe"),
 ]
 DEFAULT_SONG_NAME = "Maxwell_Mobius_7.1_Setup.cantabileSong"
-DEFAULT_DEVICE_MATCH = "Game-Audeze Maxwell"
+FLEXASIO_TOML_PATH = Path.home() / "FlexASIO.toml"
+
+# Maxwell USB IDs: PS/Xbox dongles (4B19/4B18) and direct USB-C headset (4B1A/4B1E).
+# MI_04 is the Game audio endpoint; MI_01 is Chat.
+MAXWELL_DONGLE_PIDS = ("pid_4b19", "pid_4b18")
+MAXWELL_USB_PIDS = ("pid_4b1a", "pid_4b1e")
 
 MUTEX_NAME = "Local\\MaxwellCantabileWatchdog_Mutex"
 EVENT_STOP = "Local\\MaxwellCantabileWatchdog_Stop"
@@ -129,6 +136,10 @@ IID_IAudioSessionManager2 = make_guid(0x77AA99A0, 0x1BD6, 0x484F, (0x8B, 0xC7, 0
 IID_IAudioSessionControl2 = make_guid(0xBFB7FF88, 0x7239, 0x4FC9, (0x8F, 0xA2, 0x07, 0xC9, 0x50, 0xBE, 0x9C, 0x6D))
 PKEY_Device_FriendlyName = PROPERTYKEY(
     make_guid(0xA45C254E, 0xDF1C, 0x4EFD, (0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0)), 14
+)
+# PKEY_Device_InstanceId / parent hardware ID on the audio endpoint (contains VID_3329&PID_...&MI_04)
+PKEY_Endpoint_ParentId = PROPERTYKEY(
+    make_guid(0xB3F8FA53, 0x0004, 0x438E, (0x90, 0x03, 0x51, 0xA4, 0x6E, 0x13, 0x9B, 0xFC)), 2
 )
 
 kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
@@ -219,12 +230,11 @@ class Logger:
 
 def read_flexasio_output_device() -> str | None:
     """Parse [output] device = \"...\" from %USERPROFILE%\\FlexASIO.toml if present."""
-    toml_path = Path.home() / "FlexASIO.toml"
-    if not toml_path.exists():
+    if not FLEXASIO_TOML_PATH.exists():
         return None
     section = ""
     try:
-        for raw_line in toml_path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        for raw_line in FLEXASIO_TOML_PATH.read_text(encoding="utf-8", errors="ignore").splitlines():
             line = raw_line.split("#", 1)[0].strip()
             if not line:
                 continue
@@ -240,6 +250,61 @@ def read_flexasio_output_device() -> str | None:
     except OSError:
         pass
     return None
+
+
+def update_flexasio_output_device(device_name: str, logger: Logger) -> bool:
+    """Update [output] device in %USERPROFILE%\\FlexASIO.toml if it differs from device_name."""
+    if not FLEXASIO_TOML_PATH.exists():
+        logger.log("warn", f"{FLEXASIO_TOML_PATH} not found; cannot update FlexASIO output device.")
+        return False
+
+    escaped = device_name.replace("\\", "\\\\").replace('"', '\\"')
+    new_line = f'device = "{escaped}"'
+
+    try:
+        text = FLEXASIO_TOML_PATH.read_text(encoding="utf-8", errors="ignore")
+    except OSError as e:
+        logger.log("error", f"Could not read {FLEXASIO_TOML_PATH}: {e}")
+        return False
+
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    section = ""
+    output_header_idx: int | None = None
+    device_line_idx: int | None = None
+    current_val: str | None = None
+
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.split("#", 1)[0].strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().lower()
+            if section == "output":
+                output_header_idx = idx
+            continue
+        if section == "output" and "=" in stripped:
+            k, v = stripped.split("=", 1)
+            if k.strip().lower() == "device":
+                device_line_idx = idx
+                current_val = v.strip().strip('"').strip("'")
+                break
+
+    if current_val == device_name:
+        return False
+
+    if device_line_idx is not None:
+        lines[device_line_idx] = new_line
+    elif output_header_idx is not None:
+        lines.insert(output_header_idx + 1, new_line)
+    else:
+        lines.extend(["", "[output]", new_line])
+
+    try:
+        FLEXASIO_TOML_PATH.write_text(newline.join(lines) + newline, encoding="utf-8")
+        logger.log("info", f"Updated FlexASIO.toml [output] device -> '{device_name}'")
+        return True
+    except OSError as e:
+        logger.log("error", f"Could not write {FLEXASIO_TOML_PATH}: {e}")
+        return False
 
 
 def resolve_cantabile_exe(override: str | None) -> Path | None:
@@ -322,13 +387,54 @@ def get_cantabile_windows(pids: list[int]) -> list[tuple[int, bool, str]]:
     return found
 
 
-def inspect_audio_endpoint(device_match: str, cantabile_pids: list[int]) -> tuple[bool, int | None, str | None, bool]:
+def _score_maxwell_endpoint(name: str, parent_id: str, device_match: str | None) -> int:
     """
-    Query Windows Core Audio render endpoints matching `device_match` (case-insensitive substring).
+    Return a match priority (> 0) for a render endpoint, or 0 if it does not match.
+    In auto mode (device_match is None), prefers Maxwell Dongle Game (MI_04) and falls
+    back to direct USB-C Maxwell Game (MI_04), skipping the Chat endpoints (MI_01).
+    """
+    nl = name.lower()
+    pl = parent_id.lower()
+
+    if device_match:
+        return 100 if device_match.lower() in nl else 0
+
+    if "vid_3329" in pl:
+        if "mi_01" in pl:
+            return 0  # Chat endpoint
+        is_game = "mi_04" in pl
+        if any(pid in pl for pid in MAXWELL_DONGLE_PIDS):
+            return 100 if is_game else 60
+        if any(pid in pl for pid in MAXWELL_USB_PIDS):
+            return 90 if is_game else 50
+        return 40 if is_game else 0
+
+    # Fallback name matching if the parent hardware ID property is unavailable
+    if "game-audeze maxwell" in nl:
+        return 80
+    if "usb-audeze maxwell" in nl and "chat" not in nl and "(2-" not in nl:
+        return 70
+    return 0
+
+
+def _read_prop_str(p_store: ctypes.c_void_p, key: PROPERTYKEY) -> str:
+    pv = PROPVARIANT()
+    if _vcall(p_store, 5, ctypes.c_long, ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT))(
+        ctypes.byref(key), ctypes.byref(pv)
+    ) == 0:
+        val = ctypes.wstring_at(pv.pwszVal) if (pv.vt == VT_LPWSTR and pv.pwszVal) else ""
+        ole32.PropVariantClear(ctypes.byref(pv))
+        return val
+    return ""
+
+
+def inspect_audio_endpoint(device_match: str | None, cantabile_pids: list[int]) -> tuple[bool, int | None, str | None, bool]:
+    """
+    Query Windows Core Audio render endpoints for the active Audeze Maxwell Game output
+    (wireless dongle or direct USB-C) or a user-specified substring.
     Returns:
       (is_active, device_state, matched_friendly_name, cantabile_has_active_session)
     """
-    needle = device_match.lower()
     pid_set = set(cantabile_pids)
 
     p_enum = ctypes.c_void_p()
@@ -355,7 +461,8 @@ def inspect_audio_endpoint(device_match: str, cantabile_pids: list[int]) -> tupl
         cnt = wintypes.UINT(0)
         _vcall(p_col, 3, ctypes.c_long, ctypes.POINTER(wintypes.UINT))(ctypes.byref(cnt))
 
-        best_match: tuple[bool, int | None, str | None, bool] = (False, None, None, False)
+        best_active: tuple[int, int, str, bool] | None = None
+        best_offline: tuple[int, int, str] | None = None
 
         for i in range(cnt.value):
             p_dev = ctypes.c_void_p()
@@ -370,28 +477,32 @@ def inspect_audio_endpoint(device_match: str, cantabile_pids: list[int]) -> tupl
                 # IMMDevice::OpenPropertyStore (slot 4) -> IPropertyStore::GetValue (slot 5)
                 p_store = ctypes.c_void_p()
                 name = ""
+                parent_id = ""
                 if _vcall(p_dev, 4, ctypes.c_long, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p))(
                     STGM_READ, ctypes.byref(p_store)
                 ) == 0 and p_store.value:
                     try:
-                        pv = PROPVARIANT()
-                        if _vcall(p_store, 5, ctypes.c_long, ctypes.POINTER(PROPERTYKEY), ctypes.POINTER(PROPVARIANT))(
-                            ctypes.byref(PKEY_Device_FriendlyName), ctypes.byref(pv)
-                        ) == 0:
-                            if pv.vt == VT_LPWSTR and pv.pwszVal:
-                                name = ctypes.wstring_at(pv.pwszVal)
-                            ole32.PropVariantClear(ctypes.byref(pv))
+                        name = _read_prop_str(p_store, PKEY_Device_FriendlyName)
+                        parent_id = _read_prop_str(p_store, PKEY_Endpoint_ParentId)
                     finally:
                         _release(p_store)
 
-                if not name or needle not in name.lower():
+                if not name:
+                    continue
+
+                score = _score_maxwell_endpoint(name, parent_id, device_match)
+                if score <= 0:
                     continue
 
                 is_active = (state.value == DEVICE_STATE_ACTIVE)
-                has_session = False
+                if not is_active:
+                    if best_offline is None or score > best_offline[0]:
+                        best_offline = (score, int(state.value), name)
+                    continue
 
                 # Check whether Cantabile holds an active WASAPI render session on this endpoint
-                if is_active and pid_set:
+                has_session = False
+                if pid_set:
                     p_mgr = ctypes.c_void_p()
                     # IMMDevice::Activate (slot 3) -> IAudioSessionManager2
                     if _vcall(
@@ -437,13 +548,16 @@ def inspect_audio_endpoint(device_match: str, cantabile_pids: list[int]) -> tupl
                         finally:
                             _release(p_mgr)
 
-                if is_active:
-                    return True, int(state.value), name, has_session
-                best_match = (False, int(state.value), name, False)
+                if best_active is None or score > best_active[0]:
+                    best_active = (score, int(state.value), name, has_session)
             finally:
                 _release(p_dev)
 
-        return best_match
+        if best_active is not None:
+            return True, best_active[1], best_active[2], best_active[3]
+        if best_offline is not None:
+            return False, best_offline[1], best_offline[2], False
+        return False, None, None, False
     finally:
         _release(p_col)
         _release(p_enum)
@@ -512,7 +626,7 @@ def main():
     parser = argparse.ArgumentParser(description="Audeze Maxwell -> Cantabile 4 Lite Auto-Reconnect Watchdog")
     parser.add_argument("--cantabile", type=str, default=None, help="Path to Cantabile.exe")
     parser.add_argument("--song", type=str, default=None, help="Path to Maxwell_Mobius_7.1_Setup.cantabileSong")
-    parser.add_argument("--device", type=str, default=None, help="Target output device substring (default: from FlexASIO.toml or 'Game-Audeze Maxwell')")
+    parser.add_argument("--device", type=str, default=None, help="Override output device substring (default: auto-detect Maxwell Dongle or USB-C Game endpoint)")
     parser.add_argument("--settle", type=float, default=SETTLE_ONLINE_S, help="Seconds to wait after headset connects before starting Cantabile")
     parser.add_argument("--keep-alive", action="store_true", help="Also restart Cantabile if closed manually while headset is active")
     parser.add_argument("--debug", action="store_true", help="Print verbose logs to console")
@@ -528,7 +642,8 @@ def main():
     cfg = load_config()
     cantabile_exe = resolve_cantabile_exe(args.cantabile or cfg.get("cantabile_exe"))
     song_path = resolve_song_path(args.song or cfg.get("song_path"))
-    device_match = args.device or cfg.get("device") or read_flexasio_output_device() or DEFAULT_DEVICE_MATCH
+    raw_device = args.device or cfg.get("device")
+    device_match: str | None = None if (not raw_device or str(raw_device).lower() == "auto") else str(raw_device)
     settle_s = float(cfg.get("settle_seconds", args.settle))
     keep_alive = bool(args.keep_alive or cfg.get("keep_alive", False))
 
@@ -538,7 +653,8 @@ def main():
             pids = get_cantabile_pids()
             active, state, name, has_session = inspect_audio_endpoint(device_match, pids)
             wins = get_cantabile_windows(pids)
-            print(f"Target device filter : {device_match}")
+            print(f"Target device filter : {device_match or 'auto (Maxwell Dongle + USB-C Game)'}")
+            print(f"FlexASIO.toml output : {read_flexasio_output_device() or '(not set)'}")
             print(f"Matched endpoint     : {name or '(not found)'}")
             print(f"Endpoint state       : {state} ({'ACTIVE' if active else 'OFFLINE/NOTPRESENT'})")
             print(f"Cantabile exe        : {cantabile_exe or '(not found)'}")
@@ -580,7 +696,7 @@ def main():
 
         logger.log(
             "info",
-            f"Watchdog started | device='{device_match}' | song='{song_path}' | settle={settle_s:.1f}s | keep_alive={keep_alive}",
+            f"Watchdog started | device='{device_match or 'auto (Dongle + USB-C)'}' | song='{song_path}' | settle={settle_s:.1f}s | keep_alive={keep_alive}",
         )
 
         pids = get_cantabile_pids()
@@ -588,6 +704,7 @@ def main():
         logger.log("info", f"Initial state: endpoint='{name}' active={active} (state={state}) | cantabile_pids={pids} | session={has_session}")
 
         prev_active = active
+        prev_active_name = name if active else None
         want_connect = False
         online_since: float | None = None
         offline_since: float | None = None
@@ -596,13 +713,13 @@ def main():
         if not active:
             want_connect = True
             offline_since = time.monotonic()
-            logger.log("info", "Headset is offline at startup -> waiting for 'Game-Audeze Maxwell' to become ACTIVE...")
+            logger.log("info", "Headset is offline at startup -> waiting for Maxwell Dongle or USB-C endpoint to become ACTIVE...")
         elif not has_session:
             want_connect = True
             online_since = time.monotonic() - settle_s  # already active, skip the settle delay
-            logger.log("info", "Headset is ACTIVE at startup, but Cantabile has no active audio session -> starting/restarting Cantabile...")
+            logger.log("info", f"Headset is ACTIVE ('{name}') at startup, but Cantabile has no active audio session -> starting/restarting Cantabile...")
         else:
-            logger.log("info", "Headset is ACTIVE and Cantabile already has an active WASAPI session. Monitoring...")
+            logger.log("info", f"Headset is ACTIVE ('{name}') and Cantabile already has an active WASAPI session. Monitoring...")
 
         def should_stop() -> bool:
             if not running:
@@ -612,24 +729,26 @@ def main():
             return False
 
         def reconnect_cantabile() -> bool:
-            """Restart Cantabile minimized and wait for a WASAPI session on the target device."""
+            """Update FlexASIO.toml if needed, restart Cantabile minimized, and wait for a WASAPI session."""
             for attempt in (1, 2):
                 if should_stop():
                     return False
 
                 cur_pids = get_cantabile_pids()
-                cur_active, _st, _nm, cur_sess = inspect_audio_endpoint(device_match, cur_pids)
-                if not cur_active:
+                cur_active, _st, cur_name, cur_sess = inspect_audio_endpoint(device_match, cur_pids)
+                if not cur_active or not cur_name:
                     logger.log("info", "Headset went offline before Cantabile launch; aborting reconnect.")
                     return False
                 if cur_sess:
-                    logger.log("info", "Cantabile already connected to target endpoint.")
+                    logger.log("info", f"Cantabile already connected to '{cur_name}'.")
                     return True
 
                 if cur_pids:
                     close_cantabile_cleanly(logger)
                     time.sleep(0.5)
 
+                # Point FlexASIO to whichever Maxwell Game endpoint is active (Dongle vs USB-C)
+                update_flexasio_output_device(cur_name, logger)
                 launch_cantabile(cantabile_exe, song_path, logger)
 
                 deadline = time.monotonic() + VERIFY_SESSION_TIMEOUT_S
@@ -638,17 +757,20 @@ def main():
                         return False
                     time.sleep(0.5)
                     check_pids = get_cantabile_pids()
-                    c_active, _cst, _cnm, c_sess = inspect_audio_endpoint(device_match, check_pids)
+                    c_active, _cst, c_name, c_sess = inspect_audio_endpoint(device_match, check_pids)
                     if not c_active:
                         logger.log("info", "Headset disconnected while waiting for Cantabile session.")
                         return False
+                    if c_name != cur_name:
+                        logger.log("info", f"Active Maxwell endpoint switched during launch ('{cur_name}' -> '{c_name}'); retrying...")
+                        break
                     if c_sess:
-                        logger.log("info", f"Cantabile audio session ACTIVE on '{device_match}' (PIDs={check_pids}). Reconnect complete!")
+                        logger.log("info", f"Cantabile audio session ACTIVE on '{c_name}' (PIDs={check_pids}). Reconnect complete!")
                         return True
 
                 if attempt == 1:
                     logger.log("warn", "Cantabile did not establish an active WASAPI session in time; retrying once...")
-                    time.sleep(3.0)
+                    time.sleep(2.0)
 
             logger.log("error", "Cantabile failed to acquire an active WASAPI session after retry.")
             return False
@@ -673,6 +795,13 @@ def main():
                         closed_on_offline = False
                         want_connect = True
                     prev_active = active
+                    prev_active_name = name if active else None
+                elif active and name != prev_active_name:
+                    # Direct switch between Dongle and USB-C without an offline gap
+                    logger.log("info", f"Headset output switched ('{prev_active_name}' -> '{name}'). Settling for {settle_s:.1f}s...")
+                    prev_active_name = name
+                    online_since = now
+                    want_connect = True
 
                 # Close tray-only Cantabile after 3 s offline so FlexASIO does not hang on reconnect
                 if not active and offline_since is not None and not closed_on_offline:
